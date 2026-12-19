@@ -1,0 +1,6 @@
+---
+# Global variables shared across both Linux (10.10.20.0/24) and Windows (10.20.30.0/24)
+environment_name: lab
+rdp_port: 3389
+ssh_port: 22
+winrm_https_port: 5986

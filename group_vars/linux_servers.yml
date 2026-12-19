@@ -1,0 +1,13 @@
+---
+# Connection settings for Linux Servers (10.10.20.0/24) via SSH
+ansible_connection: ssh
+ansible_port: 22
+ansible_user: ansible_svc
+ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+ansible_become: true
+ansible_become_method: sudo
+
+# Hardening defaults applied by 02-linux-ssh-hardening-and-setup.yml
+ssh_permit_root_login: "no"
+ssh_password_authentication: "no"
+allowed_ssh_source_cidr: "10.0.0.0/8"

@@ -1,0 +1,47 @@
+---
+# Playbook 1: Verify Ansible connectivity to Linux (SSH) and Windows (WinRM / OpenSSH)
+# across separate IP subnets (10.10.20.0/24 and 10.20.30.0/24).
+
+- name: Test SSH Connectivity to Linux Servers (10.10.20.0/24)
+  hosts: linux_servers
+  gather_facts: true
+  tasks:
+    - name: Ping Linux host over SSH
+      ansible.builtin.ping:
+
+    - name: Display Linux host network & OS details
+      ansible.builtin.debug:
+        msg: >-
+          [LINUX SSH OK] Host={{ inventory_hostname }}
+          IP={{ ansible_host }}
+          Subnet={{ subnet_cidr }}
+          OS={{ ansible_distribution }} {{ ansible_distribution_version }}
+
+- name: Test WinRM Connectivity to Windows Servers (10.20.30.0/24)
+  hosts: windows_servers
+  gather_facts: true
+  tasks:
+    - name: Ping Windows host over WinRM HTTPS (5986)
+      ansible.windows.win_ping:
+
+    - name: Display Windows host network & OS details
+      ansible.builtin.debug:
+        msg: >-
+          [WINDOWS WINRM OK] Host={{ inventory_hostname }}
+          IP={{ ansible_host }}
+          Subnet={{ subnet_cidr }}
+          OS={{ ansible_os_name | default(ansible_distribution) }}
+
+- name: Test OpenSSH Connectivity to Windows SSH Servers (10.20.30.0/24)
+  hosts: windows_ssh_servers
+  gather_facts: true
+  tasks:
+    - name: Ping Windows host over OpenSSH (TCP 22 + PowerShell)
+      ansible.windows.win_ping:
+
+    - name: Display Windows OpenSSH host details
+      ansible.builtin.debug:
+        msg: >-
+          [WINDOWS OPENSSH OK] Host={{ inventory_hostname }}
+          IP={{ ansible_host }}
+          OS={{ ansible_os_name | default('Windows') }}

@@ -1,0 +1,51 @@
+---
+# Playbook 4: Pre-flight Port Reachability Check Across Both Subnets
+# Runs from localhost to verify TCP 22 (Linux) and TCP 3389/5986 (Windows) before connecting.
+
+- name: Check TCP Port Reachability Across Linux & Windows Subnets
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Check SSH (TCP 22) on all Linux servers (10.10.20.0/24)
+      ansible.builtin.wait_for:
+        host: "{{ hostvars[item].ansible_host }}"
+        port: "{{ ssh_port }}"
+        timeout: 3
+      loop: "{{ groups['linux_servers'] }}"
+      ignore_errors: true
+      register: linux_port_checks
+
+    - name: Check RDP (TCP 3389) on all Windows servers (10.20.30.0/24)
+      ansible.builtin.wait_for:
+        host: "{{ hostvars[item].ansible_host }}"
+        port: "{{ rdp_port }}"
+        timeout: 3
+      loop: "{{ groups['windows_servers'] }}"
+      ignore_errors: true
+      register: windows_rdp_checks
+
+    - name: Check WinRM HTTPS (TCP 5986) on all Windows servers (10.20.30.0/24)
+      ansible.builtin.wait_for:
+        host: "{{ hostvars[item].ansible_host }}"
+        port: "{{ winrm_https_port }}"
+        timeout: 3
+      loop: "{{ groups['windows_servers'] }}"
+      ignore_errors: true
+      register: windows_winrm_checks
+
+    - name: Print Linux SSH Reachability Summary
+      ansible.builtin.debug:
+        msg: "Linux {{ item.item }} ({{ hostvars[item.item].ansible_host }}:22) -> {{ 'REACHABLE' if not item.failed else 'UNREACHABLE' }}"
+      loop: "{{ linux_port_checks.results }}"
+
+    - name: Print Windows RDP Reachability Summary
+      ansible.builtin.debug:
+        msg: "Windows {{ item.item }} ({{ hostvars[item.item].ansible_host }}:3389) -> {{ 'REACHABLE' if not item.failed else 'UNREACHABLE' }}"
+      loop: "{{ windows_rdp_checks.results }}"
+
+    - name: Print Windows WinRM Reachability Summary
+      ansible.builtin.debug:
+        msg: "Windows {{ item.item }} ({{ hostvars[item.item].ansible_host }}:5986) -> {{ 'REACHABLE' if not item.failed else 'UNREACHABLE' }}"
+      loop: "{{ windows_winrm_checks.results }}"

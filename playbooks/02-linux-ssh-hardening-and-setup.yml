@@ -1,0 +1,63 @@
+---
+# Playbook 2: Configure & Harden SSH on Linux Servers (10.10.20.0/24)
+
+- name: Configure and Harden SSH on Linux Servers
+  hosts: linux_servers
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Ensure OpenSSH server package is installed
+      ansible.builtin.package:
+        name: openssh-server
+        state: present
+
+    - name: Ensure sshd service is enabled and running
+      ansible.builtin.service:
+        name: "{{ 'ssh' if ansible_os_family == 'Debian' else 'sshd' }}"
+        state: started
+        enabled: true
+
+    - name: Enforce key-based SSH authentication and disable root login
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        validate: "sshd -t -f %s"
+      loop:
+        - { regexp: "^#?PermitRootLogin", line: "PermitRootLogin {{ ssh_permit_root_login }}" }
+        - { regexp: "^#?PasswordAuthentication", line: "PasswordAuthentication {{ ssh_password_authentication }}" }
+        - { regexp: "^#?PubkeyAuthentication", line: "PubkeyAuthentication yes" }
+      notify: Restart SSH service
+
+    - name: Allow SSH (TCP 22) via UFW on Debian/Ubuntu
+      community.general.ufw:
+        rule: allow
+        port: "{{ ssh_port | string }}"
+        proto: tcp
+        src: "{{ allowed_ssh_source_cidr }}"
+      when: ansible_os_family == "Debian"
+      failed_when: false
+
+    - name: Allow SSH (TCP 22) via firewalld on RHEL/Rocky
+      ansible.posix.firewalld:
+        service: ssh
+        permanent: true
+        state: enabled
+        immediate: true
+      when: ansible_os_family == "RedHat"
+      failed_when: false
+
+    - name: Set informative MOTD banner for subnet identification
+      ansible.builtin.copy:
+        dest: /etc/motd
+        mode: "0644"
+        content: |
+          Managed by Ansible | Host: {{ inventory_hostname }} ({{ ansible_host }})
+          Subnet: {{ subnet_cidr }} | Role: {{ server_role }}
+
+  handlers:
+    - name: Restart SSH service
+      ansible.builtin.service:
+        name: "{{ 'ssh' if ansible_os_family == 'Debian' else 'sshd' }}"
+        state: restarted
